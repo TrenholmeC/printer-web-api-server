@@ -32,10 +32,10 @@ const SIMPLE_STATUS = {
 
 // middleware for POST requests
 app.use(express.json());
-app.use(express.urlencoded({ extended: true })); // forms
+//app.use(express.urlencoded({ extended: true })); // forms
 app.use('/uploads', express.static('uploads'));
 
-app.get('/single-color-text', (req, res) => {
+/*app.get('/single-color-text', (req, res) => {
   res.send(`
     <!DOCTYPE html>
     <html>
@@ -61,7 +61,7 @@ app.get('/single-color-text', (req, res) => {
     </body>
     </html>
   `);
-});
+});*/
 
 app.post('/api/script/:script_name', (req, res) => {
   
@@ -82,7 +82,9 @@ app.post('/api/script/:script_name', (req, res) => {
       user: auth.name(_key),
       args,
       time: now.getTime(),
-      status: 'PNR'
+      status: 'PNR',
+      preview_: false,
+      print: false
     });
 
     res.format({
@@ -105,11 +107,21 @@ app.post('/api/script/:script_name', (req, res) => {
 
 app.get('/api/status/:id', (req, res) => {
   let job = print_jobs.find(x => x.id == req.params.id);
-  res.send(`
-    <p>Job Status: ${SIMPLE_STATUS[job.status[0]]} (${job.status})</p>
-    <img src="/uploads/${job.id}-pre.png"></img>
-    <a href="">Refresh</a>
-  `);
+  res.format({
+    'application/json': () => {
+      res.json(job);
+    },
+    'text/html': () => {
+      res.send(`
+      <p>Job Status: ${SIMPLE_STATUS[job.status[0]]} (${job.status})</p>
+      <img src="/uploads/${job.id}-pre.png"></img>
+      <a href="">Refresh</a>
+    `);
+    },
+    default: () => {
+      res.type('txt').send(job.status);
+    }
+  });
 });
 
 app.post('/api/printer/poll', (req, res) => {
@@ -147,6 +159,25 @@ app.post('/api/printer/preview/:id', express.raw({ type: 'image/png', limit: '20
     res.json({
       bytes: req.body.length
     });
+
+    let job = print_jobs.find(x => x.id == req.params.id);
+    job.preview = true;
+  }
+);
+
+app.post('/api/printer/print/:id', express.raw({ type: 'image/jpeg', limit: '20mb' }), (req, res) => {
+    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+      return res.status(400).json({ error: 'MIB' });
+    }
+
+    const p = path.join(__dirname, 'uploads', req.params.id+'.jpg');
+    fs.writeFileSync(p, req.body);
+
+    res.json({
+      bytes: req.body.length
+    });
+    let job = print_jobs.find(x => x.id == req.params.id);
+    job.print = true;
   }
 );
 
