@@ -165,12 +165,12 @@ app.post('/api/printer/preview/:id', express.raw({ type: 'image/png', limit: '20
   }
 );
 
-app.post('/api/printer/print/:id', express.raw({ type: 'image/jpeg', limit: '20mb' }), (req, res) => {
+app.post('/api/printer/print/:id', express.raw({ type: 'image/png', limit: '20mb' }), (req, res) => {
     if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
       return res.status(400).json({ error: 'MIB' });
     }
 
-    const p = path.join(__dirname, 'uploads', req.params.id+'.jpg');
+    const p = path.join(__dirname, 'uploads', req.params.id+'.png');
     fs.writeFileSync(p, req.body);
 
     res.json({
