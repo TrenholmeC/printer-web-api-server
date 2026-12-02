@@ -12,12 +12,12 @@ function valid_printer(key) {
     return valid(key) && AUTH_KEYS[key].type == "printer"
 }
 
-function name(req) {
+function name(key) {
     return AUTH_KEYS[key].name
 }
 
 function get_key(req) {
-    const authHeader = req.headers.authorization.slice(7);
+    return req.headers.authorization.slice(7);
 }
 
 function control_flow(req, validator, validator_err, res, callback) {

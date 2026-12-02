@@ -66,6 +66,7 @@ app.use('/uploads', express.static('uploads'));
 app.post('/api/script/:script_name', (req, res) => {
   
   const args = req.body;
+  console.log(args);
   
   auth.user_control_flow(req, res, () => {
     const now = new Date();
@@ -74,7 +75,7 @@ app.post('/api/script/:script_name', (req, res) => {
     print_jobs.push({
       id,
       script: req.params.script_name,
-      user: auth.name(get_key(req)),
+      user: auth.name(auth.get_key(req)),
       args,
       time: now.getTime(),
       status: 'PNR',
