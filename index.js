@@ -74,7 +74,7 @@ app.post('/api/script/:script_name', (req, res) => {
     print_jobs.push({
       id,
       script: req.params.script_name,
-      user: auth.name(_key),
+      user: auth.name(get_key(req)),
       args,
       time: now.getTime(),
       status: 'PNR',
