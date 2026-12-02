@@ -16,7 +16,17 @@ function name(key) {
     return AUTH_KEYS[key].name
 }
 
-function control_flow(key, validator, validator_err, res, callback) {
+function control_flow(req, validator, validator_err, res, callback) {
+
+    //check for bearer header
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ error: 'MAK' });
+    }
+
+    // Extract the token after "Bearer "
+    const key = authHeader.slice(7);
+
     if(validator(key)) {
         callback();
     } else {
@@ -26,9 +36,12 @@ function control_flow(key, validator, validator_err, res, callback) {
 }
 
 // "NAU" => Not A User
-const user_control_flow = (key, res, callback) => control_flow(key, valid_user, "NAU", res, callback);
+const user_control_flow = (req, res, callback) => control_flow(req, valid_user, "NAU", res, callback);
 
 // "NAP" => Not A Printer
-const printer_control_flow = (key, res, callback) => control_flow(key, valid_printer, "NAP", res, callback);
+const printer_control_flow = (req, res, callback) => control_flow(req, valid_printer, "NAP", res, callback);
 
-module.exports = {valid_user, user_control_flow, valid_printer, printer_control_flow, name}
+// "IAK" => Invalid Auth Key
+const any_control_flow = (req, res, callback) => control_flow(req, valid, "IAK", res, callback);
+
+module.exports = {valid_user, user_control_flow, valid_printer, printer_control_flow, any_control_flow, name}

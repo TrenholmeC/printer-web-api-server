@@ -65,14 +65,9 @@ app.use('/uploads', express.static('uploads'));
 
 app.post('/api/script/:script_name', (req, res) => {
   
-  const {_key, ...args} = req.body;
-
-  console.log(_key);
-  console.log(args);
-
-  //execSync(`{ printf "%%!PS\n/PAuthor (<From: ${keys[req.body.key].name} @ ${timestamp}>) def /PText <${Buffer.from(`${req.body.text}`, 'utf8').toString('hex')}> def /PRed ${req.body.red/255} def /PGreen ${req.body.green/255} def /PBlue ${req.body.blue/255} def\n"; cat ./postscript/single-color-text.ps; } | lpr -P canon_printer`, { encoding: 'utf8' })
+  const args = req.body;
   
-  auth.user_control_flow(_key, res, () => {
+  auth.user_control_flow(req, res, () => {
     const now = new Date();
     const id = randomUUID();
 
@@ -106,26 +101,28 @@ app.post('/api/script/:script_name', (req, res) => {
 });
 
 app.get('/api/status/:id', (req, res) => {
-  let job = print_jobs.find(x => x.id == req.params.id);
-  res.format({
-    'application/json': () => {
-      res.json(job);
-    },
-    'text/html': () => {
-      res.send(`
-      <p>Job Status: ${SIMPLE_STATUS[job.status[0]]} (${job.status})</p>
-      <img src="/uploads/${job.id}-pre.png"></img>
-      <a href="">Refresh</a>
-    `);
-    },
-    default: () => {
-      res.type('txt').send(job.status);
-    }
-  });
+  auth.any_control_flow(req, res, () => {
+    let job = print_jobs.find(x => x.id == req.params.id);
+    res.format({
+      'application/json': () => {
+        res.json(job);
+      },
+      'text/html': () => {
+        res.send(`
+        <p>Job Status: ${SIMPLE_STATUS[job.status[0]]} (${job.status})</p>
+        <img src="/uploads/${job.id}-pre.png"></img>
+        <a href="">Refresh</a>
+      `);
+      },
+      default: () => {
+        res.type('txt').send(job.status);
+      }
+    });
+  })
 });
 
 app.post('/api/printer/poll', (req, res) => {
-  auth.printer_control_flow(req.body._key, res, () => {
+  auth.printer_control_flow(req, res, () => {
     let unpolled = print_jobs.filter(x => x.status == "PNR");
     unpolled.forEach(x => x.status = "PRP");
     res.send(unpolled);
@@ -133,8 +130,8 @@ app.post('/api/printer/poll', (req, res) => {
 });
 
 app.post('/api/printer/update/:id', (req, res) => {
-  const {_key, status} = req.body;
-  auth.printer_control_flow(_key, res, () => {
+  auth.printer_control_flow(req, res, () => {
+    const status = req.body.status;
     let job = print_jobs.find(x => x.id == req.params.id);
     if(job.status == "PRP" && PRP_UPDATES.includes(status)) {
       job.status = status;
@@ -149,35 +146,39 @@ app.post('/api/printer/update/:id', (req, res) => {
 });
 
 app.post('/api/printer/preview/:id', express.raw({ type: 'image/png', limit: '20mb' }), (req, res) => {
-    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
-      return res.status(400).json({ error: 'MIB' });
-    }
+    auth.printer_control_flow(req, res, () => {
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({ error: 'MIB' });
+      }
 
-    const p = path.join(__dirname, 'uploads', req.params.id+'-pre.png');
-    fs.writeFileSync(p, req.body);
+      const p = path.join(__dirname, 'uploads', req.params.id+'-pre.png');
+      fs.writeFileSync(p, req.body);
 
-    res.json({
-      bytes: req.body.length
+      res.json({
+        bytes: req.body.length
+      });
+
+      let job = print_jobs.find(x => x.id == req.params.id);
+      job.preview = true;
     });
-
-    let job = print_jobs.find(x => x.id == req.params.id);
-    job.preview = true;
   }
 );
 
 app.post('/api/printer/print/:id', express.raw({ type: 'image/png', limit: '20mb' }), (req, res) => {
-    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
-      return res.status(400).json({ error: 'MIB' });
-    }
+    auth.printer_control_flow(req, res, () => {
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        return res.status(400).json({ error: 'MIB' });
+      }
 
-    const p = path.join(__dirname, 'uploads', req.params.id+'.png');
-    fs.writeFileSync(p, req.body);
+      const p = path.join(__dirname, 'uploads', req.params.id+'.png');
+      fs.writeFileSync(p, req.body);
 
-    res.json({
-      bytes: req.body.length
+      res.json({
+        bytes: req.body.length
+      });
+      let job = print_jobs.find(x => x.id == req.params.id);
+      job.print = true;
     });
-    let job = print_jobs.find(x => x.id == req.params.id);
-    job.print = true;
   }
 );
 
